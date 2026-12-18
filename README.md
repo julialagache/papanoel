@@ -3,7 +3,7 @@
 Soundboard pour la démo du distributeur vocal (univers du Père Noël).
 
 ## Utilisation
-- Cliquer sur une case pour jouer le son (ou touches 1 à 9, puis A).
+- Cliquer sur une case pour jouer le son (ou touches 1 à 9, puis A, B, C, D, F).
 - M : musique de fond on/off. Espace : stop. R : remettre à zéro.
 
 ## Mode écoute (le barista répond tout seul)
@@ -18,9 +18,11 @@ Déroulé :
 1. Une voix est entendue : Accroche.
 2. 2 s de silence ou phrase non comprise : Question guidée.
 3. « café », « thé », « chocolat » : la boisson, puis Options.
-4. N'importe quelle réponse : Autre boisson ?
+4. Options : « non » : Autre boisson ? « Oui » : Sucre ?
+   Sucre : « oui » : 1 ou 2 doses ?, puis Lait ? « Non » : Lait ? directement.
+   Lait : « oui » ou « non » : Autre boisson ?
 5. Une boisson : on recommence au 3. « Oui » : on attend la boisson. « Non, c'est tout » : Paiement.
-6. « Ça ne passe pas » : Paiement refusé. « Voilà, c'est payé », « ok », « merci » : Au revoir.
+6. « Ça ne passe pas » : Paiement refusé. « Voilà, c'est payé », « ok », « merci » : Paiement reçu, puis Au revoir.
 7. Après l'au revoir, 5 s de pause puis on attend le client suivant.
 
 Les mots reconnus et les délais se règlent dans `AUTO`, en haut du script de `index.html`.
