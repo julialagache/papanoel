@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Barista Invisible – Soundboard</title>
+<title>Barista Invisible, soundboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0d1b33;--card:#16284a;--ink:#f6f2ea;--mute:#a9b6d3;--red:#c8102e;--gold:#f2c14e;--green:#1f7a4d}
@@ -33,7 +33,21 @@ h2{font-size:15px;color:var(--mute);font-weight:700;margin:22px 0 10px}
 .c-accueil{box-shadow:inset 6px 0 var(--red)}
 .c-boisson{box-shadow:inset 6px 0 var(--gold)}
 .c-suite{box-shadow:inset 6px 0 var(--green)}
+#auto{max-width:1100px;margin:8px auto 0;padding:0 20px}
+.panel{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;background:var(--card);border-radius:16px;padding:14px 16px}
+.panel .ctl{min-width:190px}
+.etat b{font-size:18px}
+.etat small{display:block;color:var(--mute);font-size:13px}
+.micro{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-left:10px}
+.micro i{width:10px;height:10px;border-radius:50%;background:#33466f}
+.micro.ouvert i{background:var(--green);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.entendu{grid-column:1/-1;color:var(--mute);font-size:14px;min-height:21px}
+.entendu q{color:var(--ink)}
+.alerte{grid-column:1/-1;color:var(--gold);font-size:14px}
+.alerte:empty{display:none}
 footer{max-width:1100px;margin:0 auto;padding:0 20px 30px;color:var(--mute);font-size:13px}
+@media (max-width:560px){.panel{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -46,8 +60,19 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 30px;color:var(--mute);font
     <button class="ctl" id="reset">Remettre à zéro (R)</button>
   </div>
 </header>
+<section id="auto">
+  <div class="panel">
+    <button class="ctl" id="ecoute">Mode écoute (E)</button>
+    <div class="etat">
+      <b id="etape">Mode écoute coupé</b><span class="micro" id="micro"><i></i><span id="microTxt">micro fermé</span></span>
+      <small id="attendu">Clique sur « Mode écoute » pour que le barista réponde tout seul.</small>
+    </div>
+    <div class="entendu">Entendu : <q id="entendu"></q></div>
+    <div class="alerte" id="alerte"></div>
+  </div>
+</section>
 <main id="board"></main>
-<footer>Un clic sur une case joue le son. Lancer un son coupe la réplique en cours, la musique de fond continue. Les cases déjà jouées s'estompent pour suivre où on en est.</footer>
+<footer>Un clic sur une case joue le son. Lancer un son coupe la réplique en cours, la musique de fond continue. Les cases déjà jouées s'estompent pour suivre où on en est. En mode écoute, le barista répond tout seul, et un clic sur une case reprend la main à tout moment.</footer>
 <script>
 {
 // Pour ajouter un son : mettre le .mp3 dans le dossier "sons" et ajouter une ligne ici.
@@ -69,7 +94,37 @@ const SONS = [
     {f:'au_revoir', t:'Au revoir', d:'Boisson servie, Joyeux Noël'},
   ]},
 ];
-const KEYS='123456789ABCDEFGHIJKL'.split('');
+
+// Réglages du mode écoute.
+const AUTO = {
+  silenceAvantQuestion: 2000, // ms de silence après l'accroche avant de jouer la question guidée
+  optionsApresBoisson: true,  // après la boisson, enchaîner tout de suite sur « Options »
+  pauseApresAuRevoir: 5000,   // ms pendant lesquelles on n'accueille personne après l'au revoir
+  // Mots reconnus (en minuscules, sans accent).
+  mots: {
+    cafe: ['cafe','cafes','expresso','espresso','express','cappuccino','capuccino','latte','noisette','allonge','ristretto','americano'],
+    the: ['the','thes','tisane','infusion'],
+    chocolat_chaud: ['chocolat','chocolats','cacao'],
+    non: ['non','nan','c est tout','ca ira','ca sera tout','ce sera tout','rien','pas d autre','pas d autres','c est bon'],
+    oui: ['oui','ouais','volontiers','encore','autre','bien sur','pourquoi pas'],
+    refuse: ['refuse','refusee','marche pas','passe pas','fonctionne pas','erreur','rejete','rejetee','probleme','pas accepte','pas passe'],
+    paye: ['paye','payee','payer','voila','c est fait','c est bon','ok','okay','tenez','valide','validee','carte','sans contact','merci'],
+  }
+};
+
+// Après chaque son, l'étape où l'on attend le client.
+const SUITE = {accroche:'boisson', question_guidee:'boisson', cafe:'options', the:'options', chocolat_chaud:'options',
+  option:'options', commande_multiple:'autre', paiement:'paiement', paiement_refuse:'paiement', au_revoir:'attente'};
+const ETAPES = {
+  attente:  ['En attente d\'un client', 'Dès qu\'une voix est entendue : Accroche.'],
+  boisson:  ['Choix de la boisson', 'Café, thé ou chocolat. Si rien n\'est reconnu : Question guidée.'],
+  options:  ['Options', 'N\'importe quelle réponse, puis : Autre boisson ?'],
+  autre:    ['Autre boisson ?', 'Une boisson, « oui » ou « non, c\'est tout » (puis Paiement).'],
+  paiement: ['Paiement', '« C\'est payé », « voilà » : Au revoir. « Ça ne passe pas » : Paiement refusé.'],
+};
+const BOISSONS = ['cafe','the','chocolat_chaud'];
+
+const KEYS='123456789ABCDFGHIJKL'.split('');
 const board=document.getElementById('board');
 let k=0;
 board.innerHTML=SONS.map(g=>`<h2>${g.groupe}</h2><div class="grid">`+g.items.map(s=>{
@@ -79,10 +134,13 @@ board.innerHTML=SONS.map(g=>`<h2>${g.groupe}</h2><div class="grid">`+g.items.map
 
 const audios={};
 document.querySelectorAll('.pad').forEach(p=>{const a=new Audio('sons/'+p.dataset.f+'.mp3');a.preload='auto';audios[p.dataset.f]=a});
+const pad=f=>document.querySelector(`.pad[data-f="${f}"]`);
+
 let current=null,raf=0;
 function stopVoice(){
-  if(current){current.a.pause();current.a.currentTime=0;current.p.classList.remove('playing');current.p.querySelector('.bar').style.width='0'}
+  if(current){current.a.onended=null;current.a.pause();current.a.currentTime=0;current.p.classList.remove('playing');current.p.querySelector('.bar').style.width='0'}
   current=null;cancelAnimationFrame(raf);
+  reprendreEcoute();
 }
 function tick(){
   if(!current)return;
@@ -90,15 +148,22 @@ function tick(){
   p.querySelector('.bar').style.width=(a.duration?a.currentTime/a.duration*100:0)+'%';
   raf=requestAnimationFrame(tick);
 }
-function play(p){
+function play(f){
+  const p=pad(f);if(!p)return;
   stopVoice();
-  const a=audios[p.dataset.f];
+  clearTimeout(silenceTimer);
+  couperEcoute(); // le micro ne doit pas entendre le barista
+  const a=audios[f];
   current={a,p};p.classList.add('playing');
   a.currentTime=0;a.play().catch(()=>{});
-  a.onended=()=>{p.classList.remove('playing');p.classList.add('done');p.querySelector('.bar').style.width='0';if(current&&current.a===a)current=null};
+  a.onended=()=>{
+    p.classList.remove('playing');p.classList.add('done');p.querySelector('.bar').style.width='0';
+    if(current&&current.a===a)current=null;
+    apresSon(f);
+  };
   tick();
 }
-board.addEventListener('click',e=>{const p=e.target.closest('.pad');if(p)play(p)});
+board.addEventListener('click',e=>{const p=e.target.closest('.pad');if(p)play(p.dataset.f)});
 
 const music=new Audio('sons/musique_fond.mp3');music.loop=true;
 const vol=document.getElementById('vol'),mb=document.getElementById('music');
@@ -107,8 +172,131 @@ vol.oninput=()=>music.volume=vol.value/100;
 function toggleMusic(){if(music.paused){music.play().catch(()=>{});mb.classList.add('on')}else{music.pause();mb.classList.remove('on')}}
 mb.onclick=toggleMusic;
 document.getElementById('stop').onclick=stopVoice;
-function reset(){stopVoice();document.querySelectorAll('.pad.done').forEach(p=>p.classList.remove('done'))}
+function reset(){stopVoice();document.querySelectorAll('.pad.done').forEach(p=>p.classList.remove('done'));setEtape('attente');attenteJusqua=0;afficher('')}
 document.getElementById('reset').onclick=reset;
+
+// ---------- Mode écoute ----------
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const $=id=>document.getElementById(id);
+const eb=$('ecoute');
+let rec=null,ecoute=false,recActif=false,enPause=false,etape='attente',silenceTimer=0,attenteJusqua=0,reprise=0;
+
+function setEtape(e){etape=e;majPanneau()}
+function majPanneau(){
+  if(!ecoute){$('etape').textContent='Mode écoute coupé';$('attendu').textContent='Clique sur « Mode écoute » pour que le barista réponde tout seul.'}
+  else{$('etape').textContent=ETAPES[etape][0];$('attendu').textContent='Attendu : '+ETAPES[etape][1]}
+  const ouvert=ecoute&&recActif&&!enPause;
+  $('micro').classList.toggle('ouvert',ouvert);
+  $('microTxt').textContent=!ecoute?'micro fermé':enPause?'micro coupé pendant la réplique':ouvert?'micro ouvert':'micro en cours d\'ouverture';
+}
+function afficher(t){$('entendu').textContent=t}
+function alerte(t){$('alerte').textContent=t}
+
+function norm(t){
+  return ' '+t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim()+' ';
+}
+const dit=(t,liste)=>AUTO.mots[liste].some(m=>t.includes(' '+m+' '));
+const boissonDans=t=>BOISSONS.find(b=>dit(t,b));
+
+function demarrerRec(){
+  if(!ecoute||enPause||recActif)return;
+  try{rec.start()}catch(e){}
+}
+function couperEcoute(){
+  if(!ecoute)return;
+  enPause=true;clearTimeout(reprise);
+  if(recActif){try{rec.abort()}catch(e){}}
+  majPanneau();
+}
+function reprendreEcoute(){
+  if(!ecoute||!enPause)return;
+  enPause=false;majPanneau();
+  clearTimeout(reprise);reprise=setTimeout(demarrerRec,250);
+}
+
+function lancerSilence(){
+  clearTimeout(silenceTimer);
+  silenceTimer=setTimeout(()=>{if(ecoute&&etape==='boisson'&&!current)play('question_guidee')},AUTO.silenceAvantQuestion);
+}
+
+function apresSon(f){
+  if(!ecoute)return;
+  setEtape(SUITE[f]||etape);
+  if(BOISSONS.includes(f)&&AUTO.optionsApresBoisson){play('option');return}
+  if(f==='au_revoir')attenteJusqua=Date.now()+AUTO.pauseApresAuRevoir;
+  reprendreEcoute();
+  if(f==='accroche')lancerSilence();
+}
+
+function reagir(t,final){
+  if(current)return;
+  const b=boissonDans(t);
+  switch(etape){
+    case 'attente':
+      if(t.trim()&&Date.now()>attenteJusqua)play('accroche');
+      break;
+    case 'boisson':
+      if(b)play(b);
+      else if(final)play('question_guidee');
+      break;
+    case 'options':
+      if(final)play('commande_multiple');
+      break;
+    case 'autre':
+      if(b)play(b);
+      else if(dit(t,'non'))play('paiement');
+      else if(dit(t,'oui')){setEtape('boisson');if(final)lancerSilence()}
+      else if(final)play('commande_multiple');
+      break;
+    case 'paiement':
+      if(dit(t,'refuse'))play('paiement_refuse');
+      else if(final&&dit(t,'paye'))play('au_revoir');
+      break;
+  }
+}
+
+function creerRec(){
+  const r=new SR();
+  r.lang='fr-FR';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  r.onstart=()=>{recActif=true;alerte('');majPanneau()};
+  r.onend=()=>{recActif=false;majPanneau();if(ecoute&&!enPause)setTimeout(demarrerRec,150)};
+  r.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      alerte('Le micro est bloqué. Autorise le micro pour cette page (icône à gauche de l\'adresse), puis relance le mode écoute.');
+      arreterEcoute();
+    }else if(e.error==='network'){
+      alerte('La reconnaissance vocale a besoin d\'internet. Vérifie la connexion.');
+    }else if(e.error==='audio-capture'){
+      alerte('Aucun micro trouvé.');
+    }
+  };
+  r.onresult=e=>{
+    if(enPause||current)return;
+    let txt='',final=false;
+    for(let i=e.resultIndex;i<e.results.length;i++){txt+=e.results[i][0].transcript;if(e.results[i].isFinal)final=true}
+    if(!txt.trim())return;
+    afficher(txt.trim());
+    clearTimeout(silenceTimer);
+    reagir(norm(txt),final);
+  };
+  return r;
+}
+
+function lancerEcoute(){
+  if(!SR){alerte('Ce navigateur ne fait pas la reconnaissance vocale. Ouvre la page dans Google Chrome (ou Safari).');return}
+  if(!rec)rec=creerRec();
+  ecoute=true;enPause=!!current;eb.classList.add('on');eb.textContent='Écoute active (E)';
+  setEtape(etape);
+  demarrerRec();
+}
+function arreterEcoute(){
+  ecoute=false;enPause=false;clearTimeout(silenceTimer);clearTimeout(reprise);
+  eb.classList.remove('on');eb.textContent='Mode écoute (E)';
+  if(rec&&recActif){try{rec.abort()}catch(e){}}
+  majPanneau();
+}
+eb.onclick=()=>ecoute?arreterEcoute():lancerEcoute();
+if(!SR)alerte('Ce navigateur ne fait pas la reconnaissance vocale. Ouvre la page dans Google Chrome (ou Safari) pour le mode écoute.');
 
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;
@@ -116,7 +304,8 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();stopVoice();return}
   if(key==='M'){toggleMusic();return}
   if(key==='R'){reset();return}
-  const p=document.querySelector(`.pad[data-key="${key}"]`);if(p){e.preventDefault();play(p)}
+  if(key==='E'){ecoute?arreterEcoute():lancerEcoute();return}
+  const p=document.querySelector(`.pad[data-key="${key}"]`);if(p){e.preventDefault();play(p.dataset.f)}
 });
 }
 </script>
