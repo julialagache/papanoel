@@ -102,7 +102,6 @@ const SONS = [
 // Réglages du mode écoute.
 const AUTO = {
   silenceAvantQuestion: 2000, // ms de silence après l'accroche avant de jouer la question guidée
-  optionsApresBoisson: true,  // après la boisson, enchaîner tout de suite sur « Options »
   auRevoirApresPaiement: true, // après « Paiement reçu », enchaîner tout de suite sur « Au revoir »
   pauseApresAuRevoir: 5000,   // ms pendant lesquelles on n'accueille personne après l'au revoir
   // Mots reconnus (en minuscules, sans accent).
@@ -110,8 +109,9 @@ const AUTO = {
     cafe: ['cafe','cafes','expresso','espresso','express','cappuccino','capuccino','latte','noisette','allonge','ristretto','americano'],
     the: ['the','thes','tisane','infusion'],
     chocolat_chaud: ['chocolat','chocolats','cacao'],
-    non: ['non','nan','c est tout','ca ira','ca sera tout','ce sera tout','rien','pas d autre','pas d autres','c est bon'],
+    non: ['non','nan','nom','no','ca suffit','pas besoin','juste ca','c est tout','ca ira','ca sera tout','ce sera tout','rien','pas d autre','pas d autres','c est bon'],
     oui: ['oui','ouais','volontiers','encore','autre','bien sur','pourquoi pas'],
+    taille: ['lutin','lutins','petit','petite','pere noel','papa noel','noel','grand','grande','gros','grosse'],
     doses: ['un','une','1','deux','2','dose','doses','sucre','sucres','morceau','morceaux'],
     refuse: ['refuse','refusee','marche pas','passe pas','fonctionne pas','erreur','rejete','rejetee','probleme','pas accepte','pas passe'],
     paye: ['paye','payee','payer','voila','c est fait','c est bon','ok','okay','tenez','valide','validee','carte','sans contact','merci'],
@@ -119,11 +119,12 @@ const AUTO = {
 };
 
 // Après chaque son, l'étape où l'on attend le client.
-const SUITE = {accroche:'boisson', question_guidee:'boisson', cafe:'options', the:'options', chocolat_chaud:'options',
+const SUITE = {accroche:'boisson', question_guidee:'boisson', cafe:'taille', the:'taille', chocolat_chaud:'taille',
   option:'options', sucre:'sucre', doses:'doses', lait:'lait', commande_multiple:'autre', paiement:'paiement', paiement_refuse:'paiement', paiement_recu:'fin', au_revoir:'attente'};
 const ETAPES = {
   attente:  ['En attente d\'un client', 'Dès qu\'une voix est entendue : Accroche.'],
   boisson:  ['Choix de la boisson', 'Café, thé ou chocolat. Si rien n\'est reconnu : Question guidée.'],
+  taille:   ['Taille', '« Une tasse de lutin » (petit) ou « de père Noël » (grand), puis : Options.'],
   options:  ['Options', '« Oui » : Sucre ? « Non » : Autre boisson ?'],
   sucre:    ['Sucre ?', '« Oui » : 1 ou 2 doses ? « Non » : Lait ?'],
   doses:    ['1 ou 2 doses ?', 'N\'importe quelle réponse, puis : Lait ?'],
@@ -229,10 +230,11 @@ function lancerSilence(){
   silenceTimer=setTimeout(()=>{if(ecoute&&etape==='boisson'&&!current)play('question_guidee')},AUTO.silenceAvantQuestion);
 }
 
+let derniereBoisson='cafe';
 function apresSon(f){
+  if(BOISSONS.includes(f))derniereBoisson=f;
   if(!ecoute)return;
   setEtape(SUITE[f]||etape);
-  if(BOISSONS.includes(f)&&AUTO.optionsApresBoisson){play('option');return}
   if(f==='paiement_recu'&&AUTO.auRevoirApresPaiement){play('au_revoir');return}
   if(f==='au_revoir')attenteJusqua=Date.now()+AUTO.pauseApresAuRevoir;
   reprendreEcoute();
@@ -249,6 +251,10 @@ function reagir(t,final){
     case 'boisson':
       if(b)play(b);
       else if(final)play('question_guidee');
+      break;
+    case 'taille':
+      if(dit(t,'taille'))play('option');
+      else if(final)play(derniereBoisson); // réponse pas comprise : on repose la question de la taille
       break;
     case 'options':
       if(dit(t,'non'))play('commande_multiple');

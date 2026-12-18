@@ -17,7 +17,8 @@ Soundboard pour la démo du distributeur vocal (univers du Père Noël).
 Déroulé :
 1. Une voix est entendue : Accroche.
 2. 2 s de silence ou phrase non comprise : Question guidée.
-3. « café », « thé », « chocolat » : la boisson, puis Options.
+3. « café », « thé », « chocolat » : la boisson (qui demande la taille).
+   « Une tasse de lutin » (petit) ou « de père Noël » (grand) : Options. Réponse pas comprise : on rejoue la boisson.
 4. Options : « non » : Autre boisson ? « Oui » : Sucre ?
    Sucre : « oui » : 1 ou 2 doses ?, puis Lait ? « Non » : Lait ? directement.
    Lait : « oui » ou « non » : Autre boisson ?
