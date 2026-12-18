@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barista Invisible – Soundboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1b33;--card:#16284a;--ink:#f6f2ea;--mute:#a9b6d3;--red:#c8102e;--gold:#f2c14e;--green:#1f7a4d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+header{padding:20px 20px 8px;max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:28px;font-weight:800}
+h1 span{color:var(--gold)}
+.top{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;cursor:pointer;color:var(--ink)}
+.ctl{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--gold);background:transparent;font-weight:700}
+.ctl.on{background:var(--gold);color:#2a1a00}
+.stop{border-color:var(--red);background:var(--red)}
+label{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:8px 20px 40px}
+h2{font-size:15px;color:var(--mute);font-weight:700;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.pad{position:relative;overflow:hidden;text-align:left;min-height:96px;padding:14px 16px;border-radius:16px;border:2px solid transparent;background:var(--card)}
+.pad b{display:block;font-size:18px}
+.pad small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.pad kbd{position:absolute;top:10px;right:12px;font:700 13px Nunito,sans-serif;color:var(--mute);border:1px solid #33466f;border-radius:6px;padding:0 6px}
+.pad .bar{position:absolute;left:0;bottom:0;height:5px;width:0;background:var(--gold)}
+.pad:hover{border-color:#33466f}
+.pad:focus-visible,.ctl:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pad.playing{border-color:var(--gold);background:#22396a}
+.pad.done{opacity:.6}
+.c-accueil{box-shadow:inset 6px 0 var(--red)}
+.c-boisson{box-shadow:inset 6px 0 var(--gold)}
+.c-suite{box-shadow:inset 6px 0 var(--green)}
+footer{max-width:1100px;margin:0 auto;padding:0 20px 30px;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Le Barista <span>Invisible</span></h1>
+  <div class="top">
+    <button class="ctl" id="music">Musique de fond (M)</button>
+    <label>Volume musique <input type="range" id="vol" min="0" max="100" value="25"></label>
+    <button class="ctl stop" id="stop">Stop (Espace)</button>
+    <button class="ctl" id="reset">Remettre à zéro (R)</button>
+  </div>
+</header>
+<main id="board"></main>
+<footer>Un clic sur une case joue le son. Lancer un son coupe la réplique en cours, la musique de fond continue. Les cases déjà jouées s'estompent pour suivre où on en est.</footer>
+<script>
+{
+// Pour ajouter un son : mettre le .mp3 dans le dossier "sons" et ajouter une ligne ici.
+const SONS = [
+  {groupe:'1. Accueil', c:'accueil', items:[
+    {f:'accroche', t:'Accroche', d:'Dès que quelqu\'un arrive'},
+    {f:'question_guidee', t:'Question guidée', d:'Après 2 s de silence'},
+  ]},
+  {groupe:'2. Boissons', c:'boisson', items:[
+    {f:'cafe', t:'Café', d:'Le client choisit un café'},
+    {f:'the', t:'Thé', d:'Le client choisit un thé'},
+    {f:'chocolat_chaud', t:'Chocolat chaud', d:'Le client choisit un chocolat'},
+  ]},
+  {groupe:'3. Commande', c:'suite', items:[
+    {f:'option', t:'Options', d:'Sucre, lait, taille ?'},
+    {f:'commande_multiple', t:'Autre boisson ?', d:'Commande multiple'},
+    {f:'paiement', t:'Paiement', d:'Inviter à payer'},
+    {f:'au_revoir', t:'Au revoir', d:'Boisson servie, Joyeux Noël'},
+  ]},
+];
+const KEYS='123456789ABCDEFGHIJKL'.split('');
+const board=document.getElementById('board');
+let k=0;
+board.innerHTML=SONS.map(g=>`<h2>${g.groupe}</h2><div class="grid">`+g.items.map(s=>{
+  const key=KEYS[k++]||'';s.key=key;
+  return `<button class="pad c-${g.c}" data-f="${s.f}" data-key="${key}"><kbd>${key}</kbd><b>${s.t}</b><small>${s.d}</small><span class="bar"></span></button>`;
+}).join('')+'</div>').join('');
+
+const audios={};
+document.querySelectorAll('.pad').forEach(p=>{const a=new Audio('sons/'+p.dataset.f+'.mp3');a.preload='auto';audios[p.dataset.f]=a});
+let current=null,raf=0;
+function stopVoice(){
+  if(current){current.a.pause();current.a.currentTime=0;current.p.classList.remove('playing');current.p.querySelector('.bar').style.width='0'}
+  current=null;cancelAnimationFrame(raf);
+}
+function tick(){
+  if(!current)return;
+  const {a,p}=current;
+  p.querySelector('.bar').style.width=(a.duration?a.currentTime/a.duration*100:0)+'%';
+  raf=requestAnimationFrame(tick);
+}
+function play(p){
+  stopVoice();
+  const a=audios[p.dataset.f];
+  current={a,p};p.classList.add('playing');
+  a.currentTime=0;a.play().catch(()=>{});
+  a.onended=()=>{p.classList.remove('playing');p.classList.add('done');p.querySelector('.bar').style.width='0';if(current&&current.a===a)current=null};
+  tick();
+}
+board.addEventListener('click',e=>{const p=e.target.closest('.pad');if(p)play(p)});
+
+const music=new Audio('sons/musique_fond.mp3');music.loop=true;
+const vol=document.getElementById('vol'),mb=document.getElementById('music');
+music.volume=vol.value/100;
+vol.oninput=()=>music.volume=vol.value/100;
+function toggleMusic(){if(music.paused){music.play().catch(()=>{});mb.classList.add('on')}else{music.pause();mb.classList.remove('on')}}
+mb.onclick=toggleMusic;
+document.getElementById('stop').onclick=stopVoice;
+function reset(){stopVoice();document.querySelectorAll('.pad.done').forEach(p=>p.classList.remove('done'))}
+document.getElementById('reset').onclick=reset;
+
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  const key=e.key.toUpperCase();
+  if(e.code==='Space'){e.preventDefault();stopVoice();return}
+  if(key==='M'){toggleMusic();return}
+  if(key==='R'){reset();return}
+  const p=document.querySelector(`.pad[data-key="${key}"]`);if(p){e.preventDefault();play(p)}
+});
+}
+</script>
+</body>
+</html>
